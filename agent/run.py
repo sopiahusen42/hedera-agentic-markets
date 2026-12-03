@@ -18,7 +18,7 @@ import brain
 import chain
 import executor
 import market
-from config import NETWORK, PER_TRADE_CAP_WEI, ROOT, ROUTE
+from config import NETWORK, ROOT, ROUTE
 
 VAULTS_FILE = ROOT / "agent" / "state" / "vault.json"
 
@@ -32,7 +32,7 @@ def load_vault() -> str | None:
 def decision_id(snap: dict, decision: dict) -> bytes:
     import hashlib
 
-    seed = f"{snap['block']}:{decision['action']}:{decision['amount_in_wei']}:{decision['min_out_raw']}"
+    seed = f"{snap['block']}:{decision['action']}:{decision['amount_in_tinybar']}:{decision['min_out_raw']}"
     return hashlib.sha256(seed.encode()).digest()
 
 
@@ -60,10 +60,10 @@ def tick(dry_run: bool) -> dict:
     did = decision_id(snap, decision)
     deadline = chain.block_timestamp() + 300
     data = executor.encode_execute(
-        did, ROUTE.path, decision["amount_in_wei"], decision["min_out_raw"], deadline
+        did, ROUTE.path, decision["amount_in_tinybar"], decision["min_out_raw"], deadline
     )
     try:
-        tx = executor.send(vault, data)
+        tx = executor.send(vault, data, value_tinybar=decision["amount_in_tinybar"])
         receipt = executor.wait_receipt(tx)
         record["outcome"] = "executed" if receipt.get("status") == "0x1" else "reverted"
         record["tx_hash"] = tx

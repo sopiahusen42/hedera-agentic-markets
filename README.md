@@ -88,7 +88,7 @@ python agent/run.py                           # full loop against the configured
 ```json
 {
   "action": "BUY",
-  "amount_in_wei": 50000000,
+  "amount_in_tinybar": 50000000,
   "min_out_raw": 25700000,
   "confidence": 0.62,
   "reason": "Price at baseline (-0.001% vs 51.95), depth impact only 0.3bps at 1 HBAR, quotes linear across sizes. Modest 0.5 HBAR clip with ~1% slippage buffer."
@@ -101,10 +101,13 @@ python agent/run.py                           # full loop against the configured
 ## Honest status
 
 - Contract, tests, agent, quoting, and deploy tooling are **complete and verified**.
-- The swap **has not yet been broadcast**, because the operator account holds 0 HBAR.
-  Hedera faucets are human-gated (Cloudflare + account creation) and are deliberately
-  not automated — bypassing them would violate the event's rules. `deploy.py` aborts
-  loudly with the exact address to fund instead of faking success.
+- The swap **has not yet been broadcast**. The operator now has 10 HBAR from the
+  official portal faucet; `scripts/deploy.py --dry-run` reads it as exactly
+  1,000,000,000 tinybar and the deployment simulation returns runtime bytecode.
+  The real deploy path remains a separate, explicitly confirmed broadcast.
+- Hedera's JSON-RPC wire uses 18-decimal weibars for native `value` and balances;
+  the EVM and this contract use 8-decimal tinybar. The agent converts at the RPC
+  boundary so a 1 HBAR trade becomes 100,000,000 tinybar inside the vault.
 - No claim in this README is estimated. Numbers came from RPC, the mirror node, or test runs.
 
 ## License

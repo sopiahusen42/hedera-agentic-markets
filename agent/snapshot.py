@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 import chain
 import market
-from config import BUDGET_WEI, ROUTE
+from config import BUDGET_TINYBAR, HBAR, ROUTE
 
 
 def snapshot(vault: str | None = None) -> dict:
@@ -35,13 +35,13 @@ def snapshot(vault: str | None = None) -> dict:
         "baseline_sauce_per_hbar": round(mid, 2),
         "price_vs_baseline_pct": round((small - mid) / mid * 100, 3) if mid else 0.0,
         "depth_impact_bps_at_1hbar": impact_bps,
-        "session_budget_wei": BUDGET_WEI,
+        "session_budget_tinybar": BUDGET_TINYBAR,
     }
 
     if vault:
         snap["vault"] = {
             "address": vault,
-            "hbar_balance_wei": chain.balance_wei(vault),
+            "hbar_balance_tinybar": chain.balance_tinybar(vault),
             "sauce_held_raw": chain.erc20_balance(ROUTE.sauce, vault),
         }
     return snap

@@ -17,6 +17,8 @@ SECRETS = ROOT / ".secrets"
 
 HBAR_DECIMALS = 8
 HBAR = 10**HBAR_DECIMALS  # 1 HBAR in tinybar
+WEIBAR_PER_TINYBAR = 10**10
+WEIBAR_PER_HBAR = 10**18
 
 
 def _secret(name: str) -> str:
@@ -62,9 +64,9 @@ NETWORK = Network()
 ROUTE = Route()
 
 # Guardrail defaults, mirrored by the on-chain vault. Tinybar units.
-BUDGET_WEI = 5 * HBAR           # 5 HBAR total for the session
-PER_TRADE_CAP_WEI = 1 * HBAR    # 1 HBAR max per decision
-MIN_TRADE_WEI = HBAR // 10      # 0.1 HBAR dust floor
+BUDGET_TINYBAR = 5 * HBAR       # 5 HBAR total for the session
+PER_TRADE_CAP_TINYBAR = 1 * HBAR  # 1 HBAR max per decision
+MIN_TRADE_TINYBAR = HBAR // 10    # 0.1 HBAR dust floor
 MIN_RATE = 45_000_000           # SAUCE raw per 1 HBAR floor (~live 52, ~15% headroom)
 COOLDOWN_S = 60
 

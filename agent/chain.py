@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-from config import NETWORK
+from config import NETWORK, WEIBAR_PER_TINYBAR
 
 
 def rpc(method: str, params: list) -> object:
@@ -43,14 +43,36 @@ def block_timestamp() -> int:
     return int(blk["timestamp"], 16)
 
 
-def balance_wei(address: str) -> int:
+def balance_weibar(address: str) -> int:
+    """eth_getBalance is returned by Hedera JSON-RPC in weibars (18 decimals)."""
     return int(rpc("eth_getBalance", [address, "latest"]), 16)
 
 
-def eth_call(to: str, data: str, value: int = 0) -> str:
+def balance_tinybar(address: str) -> int:
+    """Convert the JSON-RPC wire balance to the EVM/Hedera tinybar unit."""
+    return balance_weibar(address) // WEIBAR_PER_TINYBAR
+
+
+def eth_call_creation(data: str, value_tinybar: int = 0) -> str:
+    """Simulate contract creation; omit `to` as required by eth_call."""
     return rpc(
         "eth_call",
-        [{"to": to, "data": data, "value": hex(value)}, "latest"],
+        [{"data": data, "value": hex(value_tinybar * WEIBAR_PER_TINYBAR)}, "latest"],
+    )
+
+
+def eth_call(to: str, data: str, value_tinybar: int = 0) -> str:
+    """Read-only call; convert EVM tinybar value to the RPC wire unit."""
+    return rpc(
+        "eth_call",
+        [
+            {
+                "to": to,
+                "data": data,
+                "value": hex(value_tinybar * WEIBAR_PER_TINYBAR),
+            },
+            "latest",
+        ],
     )
 
 

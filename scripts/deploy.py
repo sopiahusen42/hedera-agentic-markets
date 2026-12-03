@@ -28,12 +28,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent"))
 import chain  # noqa: E402
 import executor  # noqa: E402
 from config import (  # noqa: E402
-    BUDGET_WEI,
+    BUDGET_TINYBAR,
     COOLDOWN_S,
     HBAR,
     MIN_RATE,
-    MIN_TRADE_WEI,
-    PER_TRADE_CAP_WEI,
+    MIN_TRADE_TINYBAR,
+    PER_TRADE_CAP_TINYBAR,
     ROOT,
     ROUTE,
 )
@@ -60,7 +60,7 @@ def main() -> int:
     args = ap.parse_args()
 
     acct = executor.account()
-    bal = chain.balance_wei(acct.address)
+    bal = chain.balance_tinybar(acct.address)
     print(f"operator      {acct.address}")
     print(f"balance       {bal / HBAR:.8f} HBAR ({bal} tinybar)")
     print(f"router        {ROUTE.router}  (0.0.1414040)")
@@ -77,8 +77,8 @@ def main() -> int:
 
     # Simulate the deployment so a revert never burns gas.
     try:
-        predicted = chain.eth_call(acct.address, data)
-        print(f"simulation    ok, predicted address {predicted}")
+        predicted = chain.eth_call_creation(data)
+        print(f"simulation    ok, returned {len(predicted) // 2 - 1} runtime bytes")
     except Exception as exc:  # noqa: BLE001
         print(f"simulation    FAILED: {exc}")
         return 3
@@ -103,16 +103,20 @@ def main() -> int:
         tx2 = executor.send(vault, assoc, gas=2_000_000)
         r2 = executor.wait_receipt(tx2)
         print(f"associate     {r2.get('status')} tx {tx2}")
+        if r2.get("status") != "0x1":
+            print("associate FAILED: vault cannot receive SAUCE")
+            return 5
     except Exception as exc:  # noqa: BLE001
-        print(f"associate     WARN {str(exc)[:200]}")
+        print(f"associate FAILED: {str(exc)[:200]}")
+        return 5
 
     now = chain.block_timestamp()
     expires = now + SESSION_HOURS * 3600
     cfg = executor.encode_configure(
         acct.address,
-        BUDGET_WEI,
-        PER_TRADE_CAP_WEI,
-        MIN_TRADE_WEI,
+        BUDGET_TINYBAR,
+        PER_TRADE_CAP_TINYBAR,
+        MIN_TRADE_TINYBAR,
         MIN_RATE,
         expires,
         COOLDOWN_S,
@@ -120,6 +124,17 @@ def main() -> int:
     tx3 = executor.send(vault, cfg, gas=2_000_000)
     r3 = executor.wait_receipt(tx3)
     print(f"configure     {r3.get('status')} tx {tx3}")
+    if r3.get("status") != "0x1":
+        print("configure FAILED: session was not installed")
+        return 6
+
+    # Fund the vault with the session budget. The owner can withdraw unused HBAR.
+    tx4 = executor.send(vault, executor.encode_call("deposit()"), value_tinybar=BUDGET_TINYBAR, gas=200_000)
+    r4 = executor.wait_receipt(tx4)
+    print(f"deposit       {r4.get('status')} tx {tx4}")
+    if r4.get("status") != "0x1":
+        print("deposit FAILED: vault has no execution budget")
+        return 7
 
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(
@@ -129,6 +144,7 @@ def main() -> int:
                 "deployed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "deploy_tx": tx,
                 "configure_tx": tx3,
+                "deposit_tx": tx4,
                 "expires_at": expires,
             },
             indent=2,

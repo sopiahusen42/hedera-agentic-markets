@@ -11,13 +11,13 @@ import re
 import urllib.request
 
 from config import (
-    BUDGET_WEI,
+    BUDGET_TINYBAR,
     HBAR,
     LLM_BASE,
     LLM_MODEL,
     MIN_RATE,
-    MIN_TRADE_WEI,
-    PER_TRADE_CAP_WEI,
+    MIN_TRADE_TINYBAR,
+    PER_TRADE_CAP_TINYBAR,
     llm_key,
 )
 
@@ -36,13 +36,13 @@ Hard rules enforced by the contract, not by you:
 
 Decide from the snapshot. Prefer HOLD when the trend is unclear, when short-term
 price is above the longer baseline by more than ~1.5%, or when depth is thin.
-Return ONLY compact JSON: {{"action":"HOLD|BUY","amount_in_wei":<tinybar int>,
+Return ONLY compact JSON: {{"action":"HOLD|BUY","amount_in_tinybar":<tinybar int>,
 "min_out_raw":<sauce raw int>,"confidence":<0..1>,"reason":"<=240 chars"}}"""
 
 
 def _prompt(snapshot: dict) -> str:
     return SYSTEM.format(
-        cap=PER_TRADE_CAP_WEI, budget=BUDGET_WEI, min_rate=MIN_RATE
+        cap=PER_TRADE_CAP_TINYBAR, budget=BUDGET_TINYBAR, min_rate=MIN_RATE
     ) + "\n\nSNAPSHOT:\n" + json.dumps(snapshot, indent=2)
 
 
@@ -95,7 +95,7 @@ def decide(snapshot: dict) -> dict:
     except (ValueError, json.JSONDecodeError) as exc:
         return {
             "action": "HOLD",
-            "amount_in_wei": 0,
+            "amount_in_tinybar": 0,
             "min_out_raw": 0,
             "confidence": 0.0,
             "reason": f"unparseable model output, defaulting to HOLD ({exc})",
@@ -106,7 +106,7 @@ def decide(snapshot: dict) -> dict:
     if action not in ("HOLD", "BUY"):
         action = "HOLD"
 
-    amount = int(parsed.get("amount_in_wei") or 0)
+    amount = int(parsed.get("amount_in_tinybar", parsed.get("amount_in_wei", 0)) or 0)
     min_out = int(parsed.get("min_out_raw") or 0)
     try:
         confidence = float(parsed.get("confidence") or 0)
@@ -114,10 +114,10 @@ def decide(snapshot: dict) -> dict:
         confidence = 0.0
 
     if action == "BUY":
-        if amount < MIN_TRADE_WEI:
+        if amount < MIN_TRADE_TINYBAR:
             action = "HOLD"
             parsed["reason"] = f"clamped: size {amount} below dust floor"
-        amount = min(amount, PER_TRADE_CAP_WEI, BUDGET_WEI)
+        amount = min(amount, PER_TRADE_CAP_TINYBAR, BUDGET_TINYBAR)
         # Contract floor is (amountIn * MIN_RATE) / 1e8; mirror it exactly so the
         # decision can never be rejected for a floor we could have predicted.
         floor = amount * MIN_RATE // HBAR
@@ -125,7 +125,7 @@ def decide(snapshot: dict) -> dict:
 
     return {
         "action": action,
-        "amount_in_wei": amount if action == "BUY" else 0,
+        "amount_in_tinybar": amount if action == "BUY" else 0,
         "min_out_raw": min_out if action == "BUY" else 0,
         "confidence": round(max(0.0, min(1.0, confidence)), 3),
         "reason": str(parsed.get("reason", ""))[:240],

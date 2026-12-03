@@ -9,7 +9,7 @@ from eth_account import Account
 from eth_utils import keccak
 
 from chain import rpc
-from config import ROOT, _secret
+from config import ROOT, WEIBAR_PER_TINYBAR, _secret
 
 LEDGER = ROOT / "agent" / "state" / "decisions.jsonl"
 
@@ -77,18 +77,20 @@ def account() -> Account:
     return Account.from_key(_secret("TESTNET_OPERATOR"))
 
 
-def send(to: str, data: str, value: int = 0, gas: int | None = None) -> str:
+def send(to: str, data: str, value_tinybar: int = 0, gas: int | None = None) -> str:
+    """Broadcast a transaction; callers provide HBAR value in tinybar."""
     acct = account()
     tx = {
-        "to": to,
         "data": data,
-        "value": value,
+        "value": value_tinybar * WEIBAR_PER_TINYBAR,
         "chainId": 296,
         "nonce": int(rpc("eth_getTransactionCount", [acct.address, "pending"]), 16),
         "gasPrice": int(rpc("eth_gasPrice", []), 16) or 1_000_000_000,
     }
+    if to and to != "0x":
+        tx["to"] = to
     tx["gas"] = gas or int(int(rpc("eth_estimateGas", [
-        {k: (hex(v) if isinstance(v, int) else v) for k, v in tx.items() if k in ("to", "data", "value", "from")}
+        {k: (hex(v) if isinstance(v, int) else v) for k, v in tx.items() if k in ("to", "data", "value")}
         | {"from": acct.address}
     ]), 16) * 1.3)
     signed = acct.sign_transaction({**tx, "gasPrice": max(tx["gasPrice"], 1)})

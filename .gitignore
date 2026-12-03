@@ -1,0 +1,24 @@
+# secrets — never commit
+.secrets/
+*.key
+.env
+.env.*
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# foundry
+contracts/out/
+contracts/cache/
+cache/
+out/
+
+# agent runtime state
+agent/state/*.jsonl
+agent/state/vault.json
+
+# os
+.DS_Store

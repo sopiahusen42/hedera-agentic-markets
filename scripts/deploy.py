@@ -87,7 +87,9 @@ def main() -> int:
         print("\ndry-run: not broadcasting.")
         return 0
 
-    tx = executor.send("0x", data, gas=3_000_000)
+    # Estimate on this live network immediately before signing; executor adds
+    # a 30% margin so the key is not charged for a stale fixed gas ceiling.
+    tx = executor.send("0x", data)
     print(f"deploy tx     {tx}")
     receipt = executor.wait_receipt(tx, timeout_s=180)
     if receipt.get("status") != "0x1":
@@ -100,7 +102,7 @@ def main() -> int:
     # HTS tokens must be associated before the vault can hold them.
     assoc = executor.encode_call("associateOutputToken()")
     try:
-        tx2 = executor.send(vault, assoc, gas=2_000_000)
+        tx2 = executor.send(vault, assoc)
         r2 = executor.wait_receipt(tx2)
         print(f"associate     {r2.get('status')} tx {tx2}")
         if r2.get("status") != "0x1":
@@ -121,7 +123,7 @@ def main() -> int:
         expires,
         COOLDOWN_S,
     )
-    tx3 = executor.send(vault, cfg, gas=2_000_000)
+    tx3 = executor.send(vault, cfg)
     r3 = executor.wait_receipt(tx3)
     print(f"configure     {r3.get('status')} tx {tx3}")
     if r3.get("status") != "0x1":
@@ -129,7 +131,11 @@ def main() -> int:
         return 6
 
     # Fund the vault with the session budget. The owner can withdraw unused HBAR.
-    tx4 = executor.send(vault, executor.encode_call("deposit()"), value_tinybar=BUDGET_TINYBAR, gas=200_000)
+    tx4 = executor.send(
+        vault,
+        executor.encode_call("deposit()"),
+        value_tinybar=BUDGET_TINYBAR,
+    )
     r4 = executor.wait_receipt(tx4)
     print(f"deposit       {r4.get('status')} tx {tx4}")
     if r4.get("status") != "0x1":

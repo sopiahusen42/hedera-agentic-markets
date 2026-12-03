@@ -83,6 +83,29 @@ python agent/run.py                           # full loop against the configured
 `agent/config.py` reads the operator key from `.secrets/testnet-operator.key`
 (mode 600) or `TESTNET_OPERATOR` in the environment. It is never logged or committed.
 
+## First testnet deployment plan
+
+The funded operator has **10 HBAR**. The deployment script will send four setup
+transactions: deploy the vault, associate SAUCE, configure a 72-hour session,
+then deposit exactly **5 HBAR (500,000,000 tinybar)** into the vault. The vault
+limits the session to 5 HBAR total and each swap to at most **1 HBAR
+(100,000,000 tinybar)**.
+
+Live estimate at block `43893805` (2026-12-03):
+
+| Item | Amount |
+| - | -: |
+| Current JSON-RPC gas price | `1,810,000,000,000` weibars/gas |
+| Contract creation estimate | `1,159,238` gas (about `2.09822078` HBAR) |
+| Creation limit with 30% margin | `1,507,009` gas (up to `2.72768629` HBAR at that gas price) |
+| Session deposit | `5.00000000` HBAR |
+| Remaining from the 10 HBAR balance after deposit and creation limit | `2.27231371` HBAR, before the other setup and swap transaction fees |
+
+The other transactions call `eth_estimateGas` immediately before signing and use
+a 30% margin. Gas price and actual fees can change before broadcast. The RPC
+boundary converts the 5 HBAR deposit to weibars for the transaction; the EVM
+receives tinybars. No deployment or setup transaction has been broadcast yet.
+
 ## Sample decision (real output, block 43887372)
 
 ```json

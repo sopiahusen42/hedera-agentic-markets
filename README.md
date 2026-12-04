@@ -91,7 +91,7 @@ exists specifically to catch a regression to 18-decimal assumptions.
 
 ```
 contracts/src/GuardedDcaVault.sol   the on-chain authority boundary
-contracts/test/                    7 Foundry tests, incl. decimal-scale regression
+contracts/test/                    8 Foundry tests, incl. decimal-scale regression
 agent/config.py                    addresses, tinybar units, guardrail constants
 agent/chain.py                     bare JSON-RPC + mirror helpers (no SDK)
 agent/market.py                    live QuoterV2 quotes, depth ladder

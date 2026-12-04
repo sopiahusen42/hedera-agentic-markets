@@ -132,7 +132,7 @@ def slide_trap():
     fr = Frame()
     header(fr, "02 · THE INTEGRATION TRAP", "Why the first executions reverted", AMBER)
 
-    fr.panel(90, 235, 840, 330, "what we assumed", RED)
+    fr.panel(90, 235, 840, 355, "what we assumed", RED)
     assumed = [
         "execute(...) needs msg.value",
         "value must be scaled to weibar (x1e10)",
@@ -144,12 +144,13 @@ def slide_trap():
         col = RED if i < 2 else (DIM if i == 2 else FG)
         fr.text((120, 288 + i * 44), ln, f(MONO, 22), col)
 
-    fr.panel(990, 235, 830, 330, "what the chain actually said", GREEN)
+    fr.panel(990, 235, 830, 355, "what the chain actually said", GREEN)
     actual = [
-        "withdraw(500000000)   -> OK    (5e8 tinybar)",
-        "withdraw(5000000000)  -> REVERT",
+        "withdraw(500000000)   -> OK    (5e8 tinybar = 5 HBAR)",
         "withdraw(5e18)        -> REVERT",
         "",
+        "the same 5 HBAR reads as",
+        "5e8 to the EVM and 5e18 on the RPC wire.",
         "internal EVM accounting is TINYBAR.",
         "eth_getBalance only reports weibar.",
     ]

@@ -40,6 +40,10 @@ The receipt carries 10 logs: WHBAR deposit, pool `Swap`, SAUCE `Transfer` into t
 and the vault's own accounting event. Emitting the delta check on-chain is what makes
 "the agent executed" verifiable rather than claimed.
 
+**Demo (48s, no narration):** [`demo/latchdca-demo.mp4`](demo/latchdca-demo.mp4) — rendered
+from the values above by `scripts/make_demo.py`, so every figure in it is traceable to the
+receipt. Regenerate with `python scripts/make_demo.py`.
+
 ### `execute()` is non-payable — the one real integration trap
 
 `deposit()` is `payable` and funds the session budget; `execute()` is **not**. Sending

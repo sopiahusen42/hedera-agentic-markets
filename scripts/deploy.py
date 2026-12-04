@@ -57,6 +57,7 @@ def ctor_args() -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true", help="simulate, do not broadcast")
+    ap.add_argument("--existing-vault", help="resume setup for an already-deployed vault; never deploy again")
     args = ap.parse_args()
 
     acct = executor.account()
@@ -72,32 +73,45 @@ def main() -> int:
         print(f"  address to paste: {acct.address}")
         return 2
 
-    data = load_bytecode() + ctor_args()
-    print(f"\ninit code     {len(data) // 2} bytes")
+    tx = None
+    if args.existing_vault:
+        vault = args.existing_vault
+        code = chain.rpc("eth_getCode", [vault, "latest"])
+        if not code or code == "0x":
+            print("ABORT: existing-vault address has no contract code")
+            return 3
+        owner = "0x" + chain.eth_call(vault, executor.selector("owner()"))[2:][-40:]
+        if owner.lower() != acct.address.lower():
+            print("ABORT: existing vault owner does not match operator key")
+            return 3
+        print(f"resume vault  {vault}")
+    else:
+        data = load_bytecode() + ctor_args()
+        print(f"\ninit code     {len(data) // 2} bytes")
 
-    # Simulate the deployment so a revert never burns gas.
-    try:
-        predicted = chain.eth_call_creation(data)
-        print(f"simulation    ok, returned {len(predicted) // 2 - 1} runtime bytes")
-    except Exception as exc:  # noqa: BLE001
-        print(f"simulation    FAILED: {exc}")
-        return 3
+        # Simulate the deployment so a revert never burns gas.
+        try:
+            predicted = chain.eth_call_creation(data)
+            print(f"simulation    ok, returned {len(predicted) // 2 - 1} runtime bytes")
+        except Exception as exc:  # noqa: BLE001
+            print(f"simulation    FAILED: {exc}")
+            return 3
 
-    if args.dry_run:
-        print("\ndry-run: not broadcasting.")
-        return 0
+        if args.dry_run:
+            print("\ndry-run: not broadcasting.")
+            return 0
 
-    # Estimate on this live network immediately before signing; executor adds
-    # a 30% margin so the key is not charged for a stale fixed gas ceiling.
-    tx = executor.send("0x", data)
-    print(f"deploy tx     {tx}")
-    receipt = executor.wait_receipt(tx, timeout_s=180)
-    if receipt.get("status") != "0x1":
-        print(f"deploy FAILED: {receipt}")
-        return 4
-    vault = receipt["contractAddress"]
-    gas = int(receipt["gasUsed"], 16)
-    print(f"vault         {vault}  (gas {gas})")
+        # Estimate on this live network immediately before signing; executor adds
+        # a 30% margin so the key is not charged for a stale fixed gas ceiling.
+        tx = executor.send("0x", data)
+        print(f"deploy tx     {tx}")
+        receipt = executor.wait_receipt(tx, timeout_s=180)
+        if receipt.get("status") != "0x1":
+            print(f"deploy FAILED: {receipt}")
+            return 4
+        vault = receipt["contractAddress"]
+        gas = int(receipt["gasUsed"], 16)
+        print(f"vault         {vault}  (gas {gas})")
 
     # HTS tokens must be associated before the vault can hold them.
     assoc = executor.encode_call("associateOutputToken()")

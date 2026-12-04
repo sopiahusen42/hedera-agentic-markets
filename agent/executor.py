@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 from eth_account import Account
-from eth_utils import keccak
+from eth_utils import keccak, to_checksum_address
 
 from chain import rpc
 from config import ROOT, WEIBAR_PER_TINYBAR, _secret
@@ -57,8 +57,11 @@ def _addr_word(addr: str) -> str:
     return addr.lower().replace("0x", "").rjust(64, "0")
 
 
-def encode_execute(decision_id: bytes, path: str, amount_in: int, min_out: int, deadline: int) -> str:
-    path_hex = path[2:] if path.startswith("0x") else path
+def encode_execute(decision_id: bytes, path: str | bytes, amount_in: int, min_out: int, deadline: int) -> str:
+    if isinstance(path, (bytes, bytearray)):
+        path_hex = bytes(path).hex()
+    else:
+        path_hex = path[2:] if path.startswith("0x") else path
     n = len(path_hex) // 2
     padded = path_hex.ljust((n + 31) // 32 * 64, "0")
     return (
@@ -88,7 +91,7 @@ def send(to: str, data: str, value_tinybar: int = 0, gas: int | None = None) -> 
         "gasPrice": int(rpc("eth_gasPrice", []), 16) or 1_000_000_000,
     }
     if to and to != "0x":
-        tx["to"] = to
+        tx["to"] = to_checksum_address(to)
     tx["gas"] = gas or int(int(rpc("eth_estimateGas", [
         {k: (hex(v) if isinstance(v, int) else v) for k, v in tx.items() if k in ("to", "data", "value")}
         | {"from": acct.address}

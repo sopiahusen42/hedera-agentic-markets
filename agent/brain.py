@@ -69,6 +69,28 @@ def _chat(messages: list[dict], temperature: float = 0.2) -> str:
     return payload["choices"][0]["message"]["content"]
 
 
+def _salvage(text: str) -> dict:
+    """Recover the decision fields from a reply that is truncated mid-string.
+
+    The model sometimes stops inside ``reason`` so the object never closes.
+    Pulling each known key with its own regex keeps a valid decision usable.
+    """
+    out: dict = {}
+    for key in ("action", "amount_in_tinybar", "min_out_raw", "confidence"):
+        pat = rf'"{key}"\s*:\s*(?:"([^"]*)"|([-0-9.]+))'
+        m = re.search(pat, text)
+        if not m:
+            continue
+        val = m.group(1) if m.group(1) is not None else m.group(2)
+        out[key] = val
+    m = re.search(r'"reason"\s*:\s*"((?:[^"\\]|\\.)*)', text)
+    if m:
+        out["reason"] = m.group(1)[:240]
+    if not out:
+        raise ValueError(f"no JSON object in model reply: {text[:200]}")
+    return out
+
+
 def _extract_json(text: str) -> dict:
     text = text.strip()
     fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
@@ -76,10 +98,14 @@ def _extract_json(text: str) -> dict:
         text = fenced.group(1)
     else:
         start, end = text.find("{"), text.rfind("}")
-        if start == -1 or end == -1:
+        if start == -1:
             raise ValueError(f"no JSON object in model reply: {text[:200]}")
-        text = text[start : end + 1]
-    return json.loads(text)
+        text = text[start : end + 1] if end > start else text[start:]
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        # Truncated or otherwise malformed: fall back to per-field recovery.
+        return _salvage(text)
 
 
 def decide(snapshot: dict) -> dict:

@@ -8,6 +8,7 @@ interface Vm {
     function prank(address who) external;
     function warp(uint256 newTimestamp) external;
     function expectRevert(bytes4 selector) external;
+    function etch(address target, bytes calldata code) external;
 }
 
 contract MockToken is IERC20Like {
@@ -29,6 +30,19 @@ contract MockToken is IERC20Like {
     }
 }
 
+contract MockHTS {
+    function associateToken(address account, address token) external pure returns (int64) {
+        require(account != address(0) && token != address(0), "invalid association");
+        return 22;
+    }
+}
+
+contract MockHTSAlreadyAssociated {
+    function associateToken(address, address) external pure returns (int64) {
+        return 194;
+    }
+}
+
 /// @dev Output is quoted in SAUCE raw (6 dec) per whole HBAR, matching the on-chain guardrail.
 contract MockRouter is ISaucerSwapV2Router {
     MockToken public immutable token;
@@ -47,9 +61,9 @@ contract MockRouter is ISaucerSwapV2Router {
         ExactInputParams memory p = abi.decode(data[0][4:], (ExactInputParams));
         require(p.path.length == 43, "p-len");
         require(p.deadline >= block.timestamp, "p-deadline");
-        require(p.amountIn == msg.value, "p-value");
+        require(p.amountIn == msg.value, "p-value"); // both tinybar inside the EVM
         require(p.recipient == msg.sender, "p-recipient");
-        uint256 out = (msg.value * saucePerHbar) / 1e8; // tinybar in, SAUCE raw out
+        uint256 out = (p.amountIn * saucePerHbar) / 1e8; // tinybar in, SAUCE raw out
         require(out >= p.amountOutMinimum, "slippage");
         token.mint(msg.sender, out); // the vault verifies by balance delta
         lastPath = p.path;
@@ -78,6 +92,8 @@ contract GuardedDcaVaultTest {
         token = new MockToken();
         router = new MockRouter(token);
         vault = new GuardedDcaVault(address(router), address(0x1111), address(token), 3000);
+        MockHTS hts = new MockHTS();
+        vm.etch(address(0x167), address(hts).code);
         vault.associateOutputToken();
         vm.deal(address(this), FIVE_HBAR);
         vault.deposit{value: FIVE_HBAR}();
@@ -152,7 +168,7 @@ contract GuardedDcaVaultTest {
         vm.prank(operator);
         vault.execute(keccak256("revoked"), path(), ONE_HBAR, 50_000_000, block.timestamp + 60);
         uint256 beforeBalance = address(this).balance;
-        vault.withdraw(1e8);
+        vault.withdraw(1e8); // 1 HBAR in tinybar
         assertEq(address(this).balance, beforeBalance + 1e8);
     }
 
@@ -166,6 +182,13 @@ contract GuardedDcaVaultTest {
         vm.prank(operator);
         vault.execute(keccak256("at-floor"), path(), ONE_HBAR / 10, 5_000_000, block.timestamp + 60);
         assertEq(token.balanceOf(address(vault)), 5_000_000);
+    }
+
+    function testAssociationAcceptsAlreadyAssociatedResponse() public {
+        setUp();
+        MockHTSAlreadyAssociated hts = new MockHTSAlreadyAssociated();
+        vm.etch(address(0x167), address(hts).code);
+        vault.associateOutputToken();
     }
 
     function testCooldownBlocksBackToBackTrades() public {

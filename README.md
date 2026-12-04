@@ -21,6 +21,34 @@ snapshot.py  brain.py   executor.py  decisions.jsonl
 
 The prompt is advisory. The contract is law. That asymmetry is the submission's core claim.
 
+## Live execution — real swap on Hedera testnet
+
+The agent produced a decision and the vault executed it. All values below were read
+back from the chain, not assumed:
+
+| Field | Value |
+| - | - |
+| Vault | `0x295026acfd7de322be3c0c12dd56e3fb33b1b141` (mirror `0.0.11727610`) |
+| Execute tx | `0xbd05b928d1e78582483ecc21265d2170b2d5a9f9381f2e00e78495a10ea2696a` |
+| Status / block / gas | `0x1` / `43926361` / `302,208` |
+| Session budget | `500,000,000` tinybar (5 HBAR), pre-funded via `deposit()` |
+| Trade | `100,000,000` tinybar (1 HBAR) → **48.137786 SAUCE** |
+| Vault before → after | 5.0 → **4.0 HBAR**; SAUCE 0 → **48,137,786 raw** |
+| min_out sent | `47,897,100` raw (contract floor `45,000,000`/HBAR, ~0.5% slippage) |
+
+The receipt carries 10 logs: WHBAR deposit, pool `Swap`, SAUCE `Transfer` into the vault,
+and the vault's own accounting event. Emitting the delta check on-chain is what makes
+"the agent executed" verifiable rather than claimed.
+
+### `execute()` is non-payable — the one real integration trap
+
+`deposit()` is `payable` and funds the session budget; `execute()` is **not**. Sending
+`msg.value` to `execute()` reverts with empty return data (Hedera does not surface a
+reason for the dispatcher-level revert), which looks exactly like a guardrail failure.
+The agent therefore attaches no value when trading — the vault spends from its own
+balance. This cost a full debugging cycle and is now covered by a comment in
+`agent/run.py` and `scripts/simulate.py`.
+
 ## Verified on-chain facts (2026-12-03)
 
 All values below were read live, not assumed:

@@ -3,7 +3,10 @@ pragma solidity 0.8.30;
 
 interface IERC20Like {
     function balanceOf(address account) external view returns (uint256);
-    function associate() external returns (int64);
+}
+
+interface IHederaTokenService {
+    function associateToken(address account, address token) external returns (int64 responseCode);
 }
 
 interface ISaucerSwapV2Router {
@@ -52,6 +55,7 @@ contract GuardedDcaVault {
     address public immutable whbar;
     address public immutable outputToken;
     uint24 public immutable fee;
+    address internal constant HTS_PRECOMPILE = address(0x167);
 
     address public operator;
     uint256 public budget;
@@ -95,9 +99,8 @@ contract GuardedDcaVault {
     }
 
     function associateOutputToken() external onlyOwner {
-        (bool ok, bytes memory data) = outputToken.call(abi.encodeWithSignature("associate()"));
-        if (!ok || (data.length >= 32 && abi.decode(data, (int64)) != 22)) revert AssociationFailed();
-        int64 code = data.length >= 32 ? abi.decode(data, (int64)) : int64(22);
+        int64 code = IHederaTokenService(HTS_PRECOMPILE).associateToken(address(this), outputToken);
+        if (code != 22 && code != 194) revert AssociationFailed();
         emit OutputTokenAssociated(outputToken, code);
     }
 

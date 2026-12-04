@@ -63,7 +63,9 @@ def tick(dry_run: bool) -> dict:
         did, ROUTE.path, decision["amount_in_tinybar"], decision["min_out_raw"], deadline
     )
     try:
-        tx = executor.send(vault, data, value_tinybar=decision["amount_in_tinybar"])
+        # execute() is non-payable: the vault already holds the funded budget,
+        # so no native value may be attached.
+        tx = executor.send(vault, data)
         receipt = executor.wait_receipt(tx)
         record["outcome"] = "executed" if receipt.get("status") == "0x1" else "reverted"
         record["tx_hash"] = tx
